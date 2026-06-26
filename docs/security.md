@@ -97,6 +97,20 @@ No single party can unilaterally steal funds. The escrow contract enforces all p
 | `pause` / `unpause` | Admin only |
 | `get_match` / `is_funded` / `get_escrow_balance` | Anyone (read-only) |
 
+## Known Arithmetic Risks
+
+### Payout Overflow in `submit_result` (Issue #822)
+
+**Location**: `contracts/escrow/src/lib.rs` — `submit_result`, winner payout branch.
+
+**Risk**: The expression `stake_amount * 2` is an unchecked `i128` multiplication. In Soroban's release-mode WASM runtime, integer overflow wraps silently, which could produce a near-zero or negative transfer amount for stakes near `i128::MAX / 2`.
+
+**Planned mitigations**:
+- **Issue #2** — Replace `stake_amount * 2` with `stake_amount.checked_mul(2).ok_or(Error::Overflow)?` so that overflow panics loudly instead of wrapping.
+- **Issue #5** — Enforce a `MAX_STAKE` cap inside `create_match`. Because deposits are validated at creation time, the payout can never exceed `MAX_STAKE * 2`, making overflow arithmetically impossible and providing defence-in-depth even before `checked_mul` is applied.
+
+Until both mitigations are in place, callers should treat extremely large `stake_amount` values as unsupported.
+
 ## Known Limitations
 
 - The oracle service is a centralised component. A compromised oracle key can submit incorrect results. Key rotation via `update_oracle` mitigates this without redeployment.
