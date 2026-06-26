@@ -278,6 +278,11 @@ impl EscrowContract {
 
         let client = token::Client::new(&env, &m.token);
 
+        // OVERFLOW RISK: `stake_amount * 2` wraps silently in release mode for large i128 values.
+        // Tracked in issue #822. Mitigations:
+        //   - Issue #2: replace with `stake_amount.checked_mul(2)` to make overflow explicit.
+        //   - Issue #5: enforce a MAX_STAKE cap in create_match so stake_amount * 2 can never
+        //     reach i128::MAX, providing defence-in-depth even before checked_mul is applied.
         match winner {
             Winner::Player1 => {
                 client.transfer(&env.current_contract_address(), &m.player1, &(m.stake_amount * 2))
